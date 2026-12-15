@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOUNDTABLE — Private Circle Album Consensus</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F7F8FA;
+      color: #111827;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom range slider for 0.0 - 10.0 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: #E2E6EC;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #2563EB;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E6EC]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 shrink-0">
+        <button onclick="switchView('chart')" class="flex items-center gap-2.5 text-left group">
+          <div class="w-9 h-9 rounded-lg bg-[#111827] text-white flex items-center justify-center font-extrabold tracking-tight text-sm shadow-sm group-hover:bg-[#2563EB] transition-colors">
+            ST
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold tracking-tight text-base text-[#111827]">SOUNDTABLE</span>
+              <span class="text-[10px] font-mono-num font-bold uppercase px-1.5 py-0.5 rounded bg-blue-50 text-[#2563EB] border border-blue-200">RYM 0–10</span>
+            </div>
+            <p class="text-[11px] text-gray-500 hidden sm:block">Private 2–10 Member Album Consensus</p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Universal Search Bar -->
+      <div class="relative flex-1 max-w-md" id="globalSearchWrapper">
+        <div class="relative">
+          <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z"/>
+          </svg>
+          <input
+            id="globalSearchInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Search RYM canon or any album to rate..."
+            class="w-full pl-9 pr-8 py-1.5 text-sm bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/15 transition"
+          />
+          <button id="clearGlobalSearchBtn" onclick="clearGlobalSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-bold">✕</button>
+        </div>
+        <!-- Live Autocomplete Dropdown -->
+        <div id="globalSearchDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-[#E2E6EC] rounded-xl shadow-xl overflow-hidden z-50 max-h-[420px] overflow-y-auto custom-scroll"></div>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Supabase Sync Status Button -->
+        <button onclick="openModal('syncModal')" id="syncStatusBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E2E6EC] bg-[#F7F8FA] hover:bg-gray-100 text-gray-700 transition" title="Configure Supabase Realtime Sync">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="syncLabel" class="hidden md:inline">Local Mode</span>
+        </button>
+
+        <!-- Members Roster Button -->
+        <button onclick="openModal('membersModal')" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#E2E6EC] bg-white hover:bg-gray-50 text-gray-800 transition">
+          <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          <span id="memberCountBadge" class="font-mono-num">4 / 10</span>
+        </button>
+
+        <!-- Active User Switcher -->
+        <div class="flex items-center gap-1.5 bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg px-2 py-1">
+          <span id="activeUserDot" class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0"></span>
+          <select id="activeUserSelect" onchange="setActiveUser(this.value)" class="text-xs font-semibold bg-transparent text-gray-900 focus:outline-none cursor-pointer pr-1"></select>
+        </div>
+
+        <!-- Add Album CTA -->
+        <button onclick="openModal('addAlbumModal')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2563EB] hover:bg-blue-700 text-white shadow-sm transition flex items-center gap-1">
+          <span>+ Add</span>
+          <span class="hidden sm:inline">Album</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Sub-Navigation & Telemetry Bar -->
+    <div class="bg-[#F7F8FA] border-t border-[#E2E6EC]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1">
+          <button id="tabChartBtn" onclick="switchView('chart')" class="px-3 py-1 rounded-md font-semibold bg-white text-[#111827] border border-[#E2E6EC] shadow-2xs transition">
+            Consensus Leaderboard
+          </button>
+          <button id="tabProfileBtn" onclick="switchView('profile')" class="px-3 py-1 rounded-md font-semibold text-gray-600 hover:text-gray-900 hover:bg-white/60 border border-transparent transition">
+            Member Profiles & Stats
+          </button>
+        </div>
+
+        <div class="flex items-center gap-4 text-gray-500">
+          <span>Albums: <strong id="statAlbumCount" class="text-gray-900 font-mono-num">0</strong></span>
+          <span>Total Ratings: <strong id="statRatingCount" class="text-gray-900 font-mono-num">0</strong></span>
+          <span>Circle Mean: <strong id="statCircleMean" class="text-[#2563EB] font-mono-num">—</strong></span>
+          <button onclick="resetDemoData()" class="text-gray-400 hover:text-red-600 underline transition" title="Restore initial RYM seed data">Reset Demo</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+
+    <!-- VIEW 1: CONSENSUS LEADERBOARD -->
+    <section id="chartView">
+      <!-- Filter & Sort Controls -->
+      <div class="bg-white border border-[#E2E6EC] rounded-xl p-3.5 mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider mr-1">Sort Chart:</span>
+          <select id="chartSortSelect" onchange="renderChart()" class="text-xs font-semibold bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg px-2.5 py-1.5 text-gray-800 focus:outline-none focus:border-[#2563EB]">
+            <option value="avg_desc">Circle Consensus (High → Low)</option>
+            <option value="avg_asc">Circle Consensus (Low → High)</option>
+            <option value="rym_asc">RateYourMusic Rank (#1 First)</option>
+            <option value="controversy_desc">Most Divisive (Highest Spread)</option>
+            <option value="unanimous_asc">Most Unanimous (Lowest Spread)</option>
+            <option value="year_desc">Release Year (Newest)</option>
+            <option value="year_asc">Release Year (Oldest)</option>
+          </select>
+
+          <select id="chartFilterSelect" onchange="renderChart()" class="text-xs font-semibold bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg px-2.5 py-1.5 text-gray-800 focus:outline-none focus:border-[#2563EB]">
+            <option value="all">All Circle Albums</option>
+            <option value="unrated_by_me">Needs My Rating</option>
+            <option value="rated_by_all">Rated by All Members</option>
+            <option value="acclaimed">Consensus ≥ 9.0</option>
+          </select>
+        </div>
+
+        <!-- Quick Member Filter Pills -->
+        <div class="flex items-center gap-1.5 flex-wrap" id="memberQuickBar"></div>
+      </div>
+
+      <!-- Leaderboard List -->
+      <div id="albumLeaderboard" class="space-y-3"></div>
+    </section>
+
+    <!-- VIEW 2: USER PROFILE & DISTRIBUTION -->
+    <section id="profileView" class="hidden space-y-5">
+      <!-- Member Selector Header -->
+      <div class="bg-white border border-[#E2E6EC] rounded-xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E2E6EC]">
+          <div class="flex items-center gap-3.5">
+            <div id="profileAvatar" class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-extrabold text-lg shadow-sm"></div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="profileName" class="text-xl font-extrabold text-gray-900"></h2>
+                <span id="profileTag" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200"></span>
+              </div>
+              <p id="profileSubtitle" class="text-xs text-gray-500 mt-0.5"></p>
+            </div>
+          </div>
+
+          <!-- Switch Inspected Member -->
+          <div class="flex items-center gap-1.5 flex-wrap" id="profileMemberPills"></div>
+        </div>
+
+        <!-- Profile Telemetry + Rating Distribution Bar Chart -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-5 items-end">
+          <!-- Stats Cards -->
+          <div class="lg:col-span-5 grid grid-cols-2 gap-3">
+            <div class="bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg p-3">
+              <div class="text-[11px] font-semibold text-gray-500 uppercase">Mean Score</div>
+              <div id="profStatAvg" class="text-2xl font-extrabold font-mono-num text-[#2563EB] mt-0.5">—</div>
+            </div>
+            <div class="bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg p-3">
+              <div class="text-[11px] font-semibold text-gray-500 uppercase">Albums Rated</div>
+              <div id="profStatCount" class="text-2xl font-extrabold font-mono-num text-gray-900 mt-0.5">0</div>
+            </div>
+            <div class="bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg p-3">
+              <div class="text-[11px] font-semibold text-gray-500 uppercase">vs. Circle Mean</div>
+              <div id="profStatDelta" class="text-lg font-extrabold font-mono-num text-gray-800 mt-0.5">0.00</div>
+            </div>
+            <div class="bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg p-3">
+              <div class="text-[11px] font-semibold text-gray-500 uppercase">Favorite Genre</div>
+              <div id="profStatGenre" class="text-sm font-bold text-gray-900 mt-1.5 truncate">—</div>
+            </div>
+          </div>
+
+          <!-- AOTY-Style Rating Distribution Chart -->
+          <div class="lg:col-span-7 bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-gray-600">Score Distribution (0.0 – 10.0)</span>
+              <button id="clearBucketFilterBtn" onclick="setProfileBucketFilter(null)" class="hidden text-xs font-semibold text-[#2563EB] hover:underline">Show All Buckets</button>
+            </div>
+            <div id="distributionChart" class="grid grid-cols-6 gap-2.5 h-36 items-end pt-4"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Profile Ratings Table & AOTY Sorting -->
+      <div class="bg-white border border-[#E2E6EC] rounded-xl overflow-hidden">
+        <div class="p-4 border-b border-[#E2E6EC] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h3 class="font-bold text-sm text-gray-900">Rated Discography</h3>
+            <span id="profileListCount" class="text-xs font-mono-num px-2 py-0.5 rounded bg-gray-100 text-gray-600">0</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-gray-500">Sort by:</span>
+            <select id="profileSortSelect" onchange="renderProfile()" class="text-xs font-semibold bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg px-2.5 py-1.5 text-gray-800 focus:outline-none focus:border-[#2563EB]">
+              <option value="score_desc">User Score (High → Low)</option>
+              <option value="score_asc">User Score (Low → High)</option>
+              <option value="overrate_desc">Biggest Overrate (vs. Group)</option>
+              <option value="underrate_desc">Biggest Underrate (vs. Group)</option>
+              <option value="year_desc">Release Year (Newest)</option>
+              <option value="year_asc">Release Year (Oldest)</option>
+              <option value="title_asc">Album Title (A–Z)</option>
+              <option value="artist_asc">Artist Name (A–Z)</option>
+            </select>
+          </div>
+        </div>
+        <div id="profileRatingsList" class="divide-y divide-[#E2E6EC]"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL 1: ALBUM RATING & CONSENSUS BREAKDOWN -->
+  <div id="rateModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-[#E2E6EC] rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div id="rateModalHeader" class="p-5 border-b border-[#E2E6EC] flex items-start justify-between gap-4"></div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-5">
+        <!-- Active User Rating Input -->
+        <div class="bg-[#F7F8FA] border border-[#E2E6EC] rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-600">
+              Rating as <span id="rateModalUserLabel" class="text-[#2563EB]"></span>
+            </span>
+            <div class="flex items-center gap-2">
+              <input id="rateNumberInput" type="number" min="0" max="10" step="0.1" value="8.5"
+                oninput="syncSliderFromInput(this.value)"
+                class="w-20 text-right font-mono-num font-extrabold text-lg px-2 py-1 bg-white border border-[#E2E6EC] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+              <span class="text-xs font-mono-num text-gray-400">/ 10.0</span>
+            </div>
+          </div>
+
+          <input id="rateRangeInput" type="range" min="0" max="10" step="0.1" value="8.5"
+            oninput="syncInputFromSlider(this.value)" class="w-full my-2" />
+
+          <!-- Quick Score Pills -->
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" onclick="setQuickScore(5.0)" class="px-2 py-0.5 text-xs font-mono-num font-semibold rounded bg-white border border-gray-200 hover:border-blue-500">5.0</button>
+            <button type="button" onclick="setQuickScore(6.5)" class="px-2 py-0.5 text-xs font-mono-num font-semibold rounded bg-white border border-gray-200 hover:border-blue-500">6.5</button>
+            <button type="button" onclick="setQuickScore(7.5)" class="px-2 py-0.5 text-xs font-mono-num font-semibold rounded bg-white border border-gray-200 hover:border-blue-500">7.5</button>
+            <button type="button" onclick="setQuickScore(8.0)" class="px-2 py-0.5 text-xs font-mono-num font-semibold rounded bg-white border border-gray-200 hover:border-blue-500">8.0</button>
+            <button type="button" onclick="setQuickScore(8.5)" class="px-2 py-0.5 text-xs font-mono-num font-semibold rounded bg-white border border-gray-200 hover:border-blue-500">8.5</button>
+            <button type="button" onclick="setQuickScore(9.0)" class="px-2 py-0.5 text-xs font-mono-num font-semibold rounded bg-white border border-gray-200 hover:border-blue-500">9.0</button>
+            <button type="button" onclick="setQuickScore(9.5)" class="px-2 py-0.5 text-xs font-mono-num font-semibold rounded bg-white border border-gray-200 hover:border-blue-500">9.5</button>
+            <button type="button" onclick="setQuickScore(10.0)" class="px-2 py-0.5 text-xs font-mono-num font-semibold rounded bg-white border border-gray-200 hover:border-blue-500">10.0</button>
+          </div>
+
+          <!-- 140-Char Take -->
+          <div class="mt-3">
+            <input id="rateNoteInput" type="text" maxlength="140" placeholder="Add a short liner note (optional, max 140 chars)..."
+              class="w-full text-xs px-3 py-2 bg-white border border-[#E2E6EC] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+          </div>
+
+          <div class="flex items-center justify-between mt-3">
+            <button type="button" onclick="deleteCurrentUserRating()" class="text-xs font-semibold text-red-600 hover:underline">Remove My Rating</button>
+            <button type="button" onclick="saveCurrentUserRating()" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#2563EB] hover:bg-blue-700 text-white shadow-sm transition">
+              Save Score
+            </button>
+          </div>
+        </div>
+
+        <!-- Group Breakdown -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">Circle Breakdown</h4>
+            <div id="breakdownHighlights" class="text-xs text-gray-600"></div>
+          </div>
+          <div id="memberBreakdownList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ADD ALBUM (WITH RYM + ITUNES LIVE AUTOCOMPLETE) -->
+  <div id="addAlbumModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-[#E2E6EC] rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-[#E2E6EC] flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-gray-900">Add Album to Circle Chart</h3>
+        <button onclick="closeModal('addAlbumModal')" class="text-gray-400 hover:text-gray-700 font-bold text-sm">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <!-- Autocomplete Search -->
+        <div class="relative">
+          <label class="block text-xs font-bold text-gray-700 mb-1">Search RateYourMusic Canon / Global Catalog</label>
+          <input id="modalAlbumSearchInput" type="text" autocomplete="off"
+            placeholder="Type album or artist (e.g., Vespertine, Blonde, Illmatic)..."
+            class="w-full text-sm px-3 py-2 bg-[#F7F8FA] border border-[#E2E6EC] rounded-lg focus:outline-none focus:bg-white focus:border-[#2563EB]" />
+          <div id="modalAlbumSearchDropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-[#E2E6EC] rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto custom-scroll"></div>
+        </div>
+
+        <!-- Preview & Editable Metadata -->
+        <form onsubmit="handleAddAlbumSubmit(event)" class="space-y-3 pt-2 border-t border-[#E2E6EC]">
+          <div class="flex gap-3.5 items-start">
+            <div id="addCoverPreview" class="w-20 h-20 rounded-lg bg-gray-100 border border-[#E2E6EC] shrink-0 overflow-hidden flex items-center justify-center text-xs font-bold text-gray-400">
+              COVER
+            </div>
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-semibold text-gray-500">Album Title *</label>
+                <input id="addTitleInput" required type="text" class="w-full text-xs px-2.5 py-1.5 border border-[#E2E6EC] rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-500">Artist *</label>
+                <input id="addArtistInput" required type="text" class="w-full text-xs px-2.5 py-1.5 border border-[#E2E6EC] rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-500">Release Year *</label>
+                <input id="addYearInput" required type="number" min="1900" max="2030" value="2024" class="w-full text-xs px-2.5 py-1.5 border border-[#E2E6EC] rounded-lg font-mono-num" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-500">Primary Genre</label>
+              <input id="addGenreInput" type="text" placeholder="e.g., Art Rock, Hip Hop" class="w-full text-xs px-2.5 py-1.5 border border-[#E2E6EC] rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-500">Initial Score for You (Optional)</label>
+              <input id="addInitialScoreInput" type="number" min="0" max="10" step="0.1" placeholder="e.g., 8.8" class="w-full text-xs px-2.5 py-1.5 border border-[#E2E6EC] rounded-lg font-mono-num" />
+            </div>
+          </div>
+
+          <input id="addCoverUrlInput" type="hidden" />
+          <input id="addRymRankInput" type="hidden" />
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal('addAlbumModal')" class="px-3.5 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 text-xs font-bold bg-[#2563EB] hover:bg-blue-700 text-white rounded-lg shadow-sm">Add to Leaderboard</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: CIRCLE MEMBERS (2 - 10 USERS) -->
+  <div id="membersModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-[#E2E6EC] rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-[#E2E6EC] flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base text-gray-900">Circle Members (2–10 Limit)</h3>
+          <p class="text-xs text-gray-500">Only these listeners contribute to the aggregate ranking.</p>
+        </div>
+        <button onclick="closeModal('membersModal')" class="text-gray-400 hover:text-gray-700 font-bold text-sm">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div id="membersListContainer" class="space-y-2 max-h-60 overflow-y-auto custom-scroll"></div>
+
+        <!-- Add Member Form -->
+        <form onsubmit="handleAddMember(event)" class="pt-3 border-t border-[#E2E6EC] flex flex-wrap gap-2">
+          <input id="newMemberName" type="text" required maxlength="24" placeholder="Member name..."
+            class="flex-1 min-w-[130px] text-xs px-3 py-2 border border-[#E2E6EC] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+          <input id="newMemberTag" type="text" maxlength="20" placeholder="Role / Vibe (e.g., Jazz Head)"
+            class="w-36 text-xs px-3 py-2 border border-[#E2E6EC] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+          <button type="submit" class="px-3.5 py-2 text-xs font-bold bg-[#111827] hover:bg-[#2563EB] text-white rounded-lg transition">
+            + Invite
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: SUPABASE REALTIME SYNC CONFIGURATION -->
+  <div id="syncModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-[#E2E6EC] rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-[#E2E6EC] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <h3 class="font-extrabold text-base text-gray-900">Supabase Realtime Multi-User Sync</h3>
+        </div>
+        <button onclick="closeModal('syncModal')" class="text-gray-400 hover:text-gray-700 font-bold text-sm">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs text-gray-600">
+        <p>Connect your Supabase project so every rating, new album, and member update syncs live across your group's browsers.</p>
+
+        <div class="space-y-2.5">
+          <div>
+            <label class="block font-bold text-gray-800 mb-1">Supabase Project URL</label>
+            <input id="sbUrlInput" type="url" placeholder="https://your-project-id.supabase.co"
+              class="w-full px-3 py-2 border border-[#E2E6EC] rounded-lg font-mono-num text-xs focus:outline-none focus:border-[#2563EB]" />
+          </div>
+          <div>
+            <label class="block font-bold text-gray-800 mb-1">Supabase Anon / Publishable Key</label>
+            <input id="sbKeyInput" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+              class="w-full px-3 py-2 border border-[#E2E6EC] rounded-lg font-mono-num text-xs focus:outline-none focus:border-[#2563EB]" />
+          </div>
+        </div>
+
+        <div id="syncModalStatus" class="p-2.5 rounded-lg bg-[#F7F8FA] border border-[#E2E6EC] text-gray-700 font-medium">
+          Status: Running in Local Browser Mode
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E6EC]">
+          <div class="flex gap-2">
+            <button type="button" onclick="disconnectSupabase()" class="px-3 py-1.5 rounded-lg font-semibold text-gray-600 hover:bg-gray-100">Disconnect</button>
+            <button type="button" id="seedCloudBtn" onclick="seedStarterDataToSupabase()" class="hidden px-3 py-1.5 rounded-lg font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
+              Seed Canon to Cloud
+            </button>
+          </div>
+          <button type="button" onclick="saveAndConnectSupabase()" class="px-4 py-1.5 rounded-lg font-bold bg-[#2563EB] hover:bg-blue-700 text-white shadow-sm">
+            Connect & Sync
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SUPABASE CONFIGURATION (PRE-CONFIGURED FOR YOUR GITHUB PAGES DEPLOY)
+    // =========================================================================
+    const DEFAULT_SUPABASE_CONFIG = {
+      url: 'https://nrlnbjajcbpfegiirbcc.supabase.co',
+      anonKey: 'sb_publishable_GRLH3ZC-C51xkiuRSIyNbw_g7ss0Njz'
+    };
+
+    const MEMBER_COLORS = ['#2563EB', '#059669', '#D97706', '#DC2626', '#7C3AED', '#0891B2', '#DB2777', '#4F46E5', '#65A30D', '#EA580C'];
+
+    // Expanded RateYourMusic Canon Index for instant autocomplete + seeding
+    const RYM_CANON = [
+      { id: 'ok-computer', title: 'OK Computer', artist: 'Radiohead', year: 1997, genre: 'Alternative Rock', rymRank: 1, descriptors: ['melancholic', 'anxious', 'futuristic'] },
+      { id: 'tpab', title: 'To Pimp a Butterfly', artist: 'Kendrick Lamar', year: 2015, genre: 'Conscious Hip Hop', rymRank: 2, descriptors: ['political', 'jazz-infused', 'dense'] },
+      { id: 'crimson-king', title: 'In the Court of the Crimson King', artist: 'King Crimson', year: 1969, genre: 'Progressive Rock', rymRank: 3, descriptors: ['symphonic', 'dramatic', 'complex'] },
+      { id: 'loveless', title: 'Loveless', artist: 'My Bloody Valentine', year: 1991, genre: 'Shoegaze', rymRank: 4, descriptors: ['ethereal', 'noisy', 'hypnotic'] },
+      { id: 'kid-a', title: 'Kid A', artist: 'Radiohead', year: 2000, genre: 'Art Rock / Electronic', rymRank: 5, descriptors: ['cold', 'abstract', 'atmospheric'] },
+      { id: 'dsotm', title: 'The Dark Side of the Moon', artist: 'Pink Floyd', year: 1973, genre: 'Progressive Rock', rymRank: 6, descriptors: ['philosophical', 'psychedelic', 'lush'] },
+      { id: 'wywh', title: 'Wish You Were Here', artist: 'Pink Floyd', year: 1975, genre: 'Progressive Rock', rymRank: 7, descriptors: ['nostalgic', 'spacious', 'melancholic'] },
+      { id: 'madvillainy', title: 'Madvillainy', artist: 'Madvillain', year: 2004, genre: 'Abstract Hip Hop', rymRank: 8, descriptors: ['cryptic', 'sample-heavy', 'playful'] },
+      { id: 'remain-in-light', title: 'Remain in Light', artist: 'Talking Heads', year: 1980, genre: 'New Wave / Post-Punk', rymRank: 9, descriptors: ['polyrhythmic', 'funky', 'energetic'] },
+      { id: 'abbey-road', title: 'Abbey Road', artist: 'The Beatles', year: 1969, genre: 'Pop Rock', rymRank: 10, descriptors: ['melodic', 'warm', 'orchestral'] },
+      { id: 'in-rainbows', title: 'In Rainbows', artist: 'Radiohead', year: 2007, genre: 'Art Rock', rymRank: 11, descriptors: ['intimate', 'warm', 'rhythmic'] },
+      { id: 'gkmc', title: 'good kid, m.A.A.d city', artist: 'Kendrick Lamar', year: 2012, genre: 'West Coast Hip Hop', rymRank: 12, descriptors: ['cinematic', 'narrative', 'introspective'] },
+      { id: 'lift-yr-skinny-fists', title: 'Lift Yr. Skinny Fists Like Antennas to Heaven!', artist: 'Godspeed You! Black Emperor', year: 2000, genre: 'Post-Rock', rymRank: 13, descriptors: ['apocalyptic', 'crescendo', 'instrumental'] },
+      { id: 'vespertine', title: 'Vespertine', artist: 'Björk', year: 2001, genre: 'Art Pop / Glitch Pop', rymRank: 14, descriptors: ['delicate', 'intimate', 'wintery'] },
+      { id: 'velvet-underground', title: 'The Velvet Underground & Nico', artist: 'The Velvet Underground & Nico', year: 1967, genre: 'Art Rock / Proto-Punk', rymRank: 15, descriptors: ['raw', 'avant-garde', 'gritty'] },
+      { id: 'songs-in-the-key', title: 'Songs in the Key of Life', artist: 'Stevie Wonder', year: 1976, genre: 'Soul / Funk', rymRank: 16, descriptors: ['joyful', 'lush', 'uplifting'] },
+      { id: 'ziggy-stardust', title: 'The Rise and Fall of Ziggy Stardust', artist: 'David Bowie', year: 1972, genre: 'Glam Rock', rymRank: 17, descriptors: ['theatrical', 'anthemic', 'sci-fi'] },
+      { id: 'illmatic', title: 'Illmatic', artist: 'Nas', year: 1994, genre: 'East Coast Hip Hop', rymRank: 18, descriptors: ['poetic', 'urban', 'jazz-rap'] },
+      { id: 'pet-sounds', title: 'Pet Sounds', artist: 'The Beach Boys', year: 1966, genre: 'Baroque Pop', rymRank: 19, descriptors: ['orchestral', 'bittersweet', 'lush'] },
+      { id: 'revolver', title: 'Revolver', artist: 'The Beatles', year: 1966, genre: 'Psychedelic Pop', rymRank: 20, descriptors: ['inventive', 'melodic', 'eclectic'] },
+      { id: 'homogenic', title: 'Homogenic', artist: 'Björk', year: 1997, genre: 'Art Pop / Electronic', rymRank: 21, descriptors: ['volcanic', 'strings', 'passionate'] },
+      { id: 'blonde', title: 'Blonde', artist: 'Frank Ocean', year: 2016, genre: 'Alternative R&B', rymRank: 22, descriptors: ['minimalist', 'nostalgic', 'vulnerable'] },
+      { id: 'long-season', title: 'Long Season', artist: 'Fishmans', year: 1996, genre: 'Dream Pop / Neo-Psychedelia', rymRank: 23, descriptors: ['hypnotic', 'aquatic', 'expansive'] },
+      { id: 'kind-of-blue', title: 'Kind of Blue', artist: 'Miles Davis', year: 1959, genre: 'Modal Jazz', rymRank: 24, descriptors: ['cool', 'nocturnal', 'improvisational'] },
+      { id: 'red', title: 'Red', artist: 'King Crimson', year: 1974, genre: 'Progressive Rock', rymRank: 25, descriptors: ['heavy', 'angular', 'intense'] },
+      { id: 'aeroplane', title: 'In the Aeroplane Over the Sea', artist: 'Neutral Milk Hotel', year: 1998, genre: 'Indie Folk', rymRank: 26, descriptors: ['passionate', 'lo-fi', 'surreal'] },
+      { id: 'blackstar', title: 'Blackstar', artist: 'David Bowie', year: 2016, genre: 'Art Rock / Jazz-Rock', rymRank: 27, descriptors: ['somber', 'avant-garde', 'mortality'] },
+      { id: 'dummy', title: 'Dummy', artist: 'Portishead', year: 1994, genre: 'Trip Hop', rymRank: 28, descriptors: ['noir', 'smoky', 'melancholic'] },
+      { id: 'mezzanine', title: 'Mezzanine', artist: 'Massive Attack', year: 1998, genre: 'Trip Hop', rymRank: 29, descriptors: ['dark', 'brooding', 'hypnotic'] },
+      { id: 'selected-ambient', title: 'Selected Ambient Works 85-92', artist: 'Aphex Twin', year: 1992, genre: 'Ambient Techno', rymRank: 30, descriptors: ['ethereal', 'minimal', 'nocturnal'] }
+    ];
+
+    const DEFAULT_MEMBERS = [
+      { id: 'm1', name: 'Alex', tag: 'Art Rock', color: '#2563EB' },
+      { id: 'm2', name: 'Maya', tag: 'Hip Hop / R&B', color: '#059669' },
+      { id: 'm3', name: 'Devon', tag: 'Prog & Jazz', color: '#D97706' },
+      { id: 'm4', name: 'Sora', tag: 'Electronic', color: '#7C3AED' }
+    ];
+
+    const DEFAULT_RATINGS = [
+      { album_id: 'ok-computer', member_id: 'm1', score: 9.8, note: 'Still sounds 10 years ahead of every rock record.' },
+      { album_id: 'ok-computer', member_id: 'm2', score: 9.1, note: 'Paranoid Android & Exit Music are untouchable.' },
+      { album_id: 'ok-computer', member_id: 'm3', score: 9.5, note: 'Immaculate pacing from Airbag to The Tourist.' },
+      { album_id: 'ok-computer', member_id: 'm4', score: 9.4, note: 'Cold textures that somehow hit emotionally.' },
+
+      { album_id: 'tpab', member_id: 'm1', score: 9.4, note: 'Monumental production and live jazz instrumentation.' },
+      { album_id: 'tpab', member_id: 'm2', score: 10.0, note: 'Greatest hip hop album ever constructed.' },
+      { album_id: 'tpab', member_id: 'm3', score: 9.7, note: 'Thundercat and Terrace Martin elevate every bar.' },
+      { album_id: 'tpab', member_id: 'm4', score: 9.2, note: 'Dense, rewarding on every relisten.' },
+
+      { album_id: 'loveless', member_id: 'm1', score: 9.6, note: 'Pure wall-of-sound bliss.' },
+      { album_id: 'loveless', member_id: 'm2', score: 7.8, note: 'Love the texture, vocals sit a bit too buried for me.' },
+      { album_id: 'loveless', member_id: 'm3', score: 8.4, note: 'Hypnotic guitar tuning.' },
+      { album_id: 'loveless', member_id: 'm4', score: 9.9, note: 'When You Sleep & Sometimes are perfection.' },
+
+      { album_id: 'crimson-king', member_id: 'm1', score: 9.0, note: '21st Century Schizoid Man still rips.' },
+      { album_id: 'crimson-king', member_id: 'm2', score: 8.5, note: 'Massive dynamic swings.' },
+      { album_id: 'crimson-king', member_id: 'm3', score: 9.9, note: 'The blueprint for progressive rock.' },
+
+      { album_id: 'madvillainy', member_id: 'm1', score: 9.1, note: 'Zero wasted seconds.' },
+      { album_id: 'madvillainy', member_id: 'm2', score: 9.7, note: 'DOOM + Madlib chemistry is undefeated.' },
+      { album_id: 'madvillainy', member_id: 'm4', score: 9.3, note: 'Beat switches every 90 seconds.' },
+
+      { album_id: 'kid-a', member_id: 'm1', score: 9.5, note: 'Everything In Its Right Place sets the tone.' },
+      { album_id: 'kid-a', member_id: 'm3', score: 8.8, note: 'The National Anthem brass section goes crazy.' },
+      { album_id: 'kid-a', member_id: 'm4', score: 9.8, note: 'Autechre/Aphex influence executed at arena scale.' },
+
+      { album_id: 'remain-in-light', member_id: 'm1', score: 9.2, note: 'Relentless groove on side A.' },
+      { album_id: 'remain-in-light', member_id: 'm2', score: 9.0, note: 'Once in a Lifetime never gets old.' },
+      { album_id: 'remain-in-light', member_id: 'm3', score: 9.3, note: 'Eno + Byrne peak.' },
+      { album_id: 'remain-in-light', member_id: 'm4', score: 9.1, note: 'Ahead of its time rhythmically.' }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & STORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'soundtable_state_v3';
+    const SB_CREDS_KEY = 'soundtable_sb_creds_v1';
+
+    let state = {
+      members: [],
+      albums: [],
+      ratings: [],
+      activeUserId: 'm1',
+      inspectedUserId: 'm1',
+      profileBucketFilter: null,
+      currentView: 'chart',
+      selectedAlbumId: null
+    };
+
+    let supabaseClient = null;
+    let supabaseChannel = null;
+    let isCloudConnected = false;
+    const coverFetchInFlight = new Set();
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.members = parsed.members?.length ? parsed.members : structuredClone(DEFAULT_MEMBERS);
+          state.albums = parsed.albums?.length ? parsed.albums : structuredClone(RYM_CANON.slice(0, 10));
+          state.ratings = Array.isArray(parsed.ratings) ? parsed.ratings : structuredClone(DEFAULT_RATINGS);
+          state.activeUserId = parsed.activeUserId || state.members[0].id;
+          state.inspectedUserId = parsed.inspectedUserId || state.activeUserId;
+          return;
+        }
+      } catch (e) {
+        console.warn('Local state read error:', e);
+      }
+      state.members = structuredClone(DEFAULT_MEMBERS);
+      state.albums = structuredClone(RYM_CANON.slice(0, 10));
+      state.ratings = structuredClone(DEFAULT_RATINGS);
+      state.activeUserId = state.members[0].id;
+      state.inspectedUserId = state.members[0].id;
+      saveLocalState();
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          members: state.members,
+          albums: state.albums,
+          ratings: state.ratings,
+          activeUserId: state.activeUserId,
+          inspectedUserId: state.inspectedUserId
+        }));
+      } catch (e) {
+        console.warn('Local state write error:', e);
+      }
+    }
+
+    function resetDemoData() {
+      if (!confirm('Reset local demo data to the starter RYM Canon and 4 members?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      loadLocalState();
+      hydrateMissingCovers();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 3. AUTOMATIC REAL ALBUM COVER HYDRATION (ITUNES SEARCH API)
+    // =========================================================================
+    async function fetchItunesArtwork(artist, title) {
+      try {
+        const q = encodeURIComponent(`${artist} ${title}`);
+        const res = await fetch(`https://itunes.apple.com/search?term=${q}&entity=album&limit=3`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data.results && data.results.length > 0 && data.results[0].artworkUrl100) {
+          return data.results[0].artworkUrl100.replace('100x100bb', '600x600bb');
+        }
+      } catch (e) {
+        return null;
+      }
+      return null;
+    }
+
+    async function hydrateMissingCovers() {
+      for (const album of state.albums) {
+        if (!album.cover && !coverFetchInFlight.has(album.id)) {
+          coverFetchInFlight.add(album.id);
+          fetchItunesArtwork(album.artist, album.title).then(async (url) => {
+            if (url) {
+              album.cover = url;
+              saveLocalState();
+              renderAll();
+              if (isCloudConnected && supabaseClient) {
+                await supabaseClient.from('albums').update({ cover: url }).eq('id', album.id);
+              }
+            }
+          });
+        }
+      }
+    }
+
+    function renderCoverHtml(album, sizeClasses = 'w-16 h-16') {
+      const initials = (album.title || 'AL').slice(0, 2).toUpperCase();
+      if (album.cover) {
+        return `
+          <div class="${sizeClasses} rounded-lg bg-gray-100 border border-[#E2E6EC] overflow-hidden shrink-0 relative">
+            <img src="${album.cover}" alt="${escapeHtml(album.title)}" loading="lazy"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+              class="w-full h-full object-cover" />
+            <div style="display:none" class="w-full h-full bg-gradient-to-br from-slate-800 to-slate-950 text-white font-extrabold text-sm items-center justify-center">
+              ${initials}
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="${sizeClasses} rounded-lg bg-gradient-to-br from-slate-800 to-slate-950 text-white border border-[#E2E6EC] shrink-0 flex items-center justify-center font-extrabold text-sm">
+          ${initials}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. SUPABASE REALTIME CONNECTION & SYNC
+    // =========================================================================
+    function getSupabaseCreds() {
+      if (DEFAULT_SUPABASE_CONFIG.url && DEFAULT_SUPABASE_CONFIG.anonKey) {
+        return DEFAULT_SUPABASE_CONFIG;
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem(SB_CREDS_KEY) || '{}');
+        if (saved.url && saved.anonKey) return saved;
+      } catch (e) {}
+      return null;
+    }
+
+    async function initSupabaseFromSaved() {
+      const creds = getSupabaseCreds();
+      if (creds) {
+        document.getElementById('sbUrlInput').value = creds.url;
+        document.getElementById('sbKeyInput').value = creds.anonKey;
+        await connectSupabase(creds.url, creds.anonKey, true);
+      }
+    }
+
+    async function saveAndConnectSupabase() {
+      const url = document.getElementById('sbUrlInput').value.trim();
+      const anonKey = document.getElementById('sbKeyInput').value.trim();
+      if (!url || !anonKey) {
+        alert('Please enter both your Supabase Project URL and Anon Key.');
+        return;
+      }
+      localStorage.setItem(SB_CREDS_KEY, JSON.stringify({ url, anonKey }));
+      await connectSupabase(url, anonKey, false);
+    }
+
+    async function connectSupabase(url, anonKey, silent = false) {
+      const statusBox = document.getElementById('syncModalStatus');
+      try {
+        statusBox.textContent = 'Connecting to Supabase...';
+        supabaseClient = window.supabase.createClient(url, anonKey);
+
+        const [mRes, aRes, rRes] = await Promise.all([
+          supabaseClient.from('members').select('*').order('created_at', { ascending: true }),
+          supabaseClient.from('albums').select('*').order('created_at', { ascending: true }),
+          supabaseClient.from('ratings').select('*')
+        ]);
+
+        if (mRes.error) throw mRes.error;
+        if (aRes.error) throw aRes.error;
+        if (rRes.error) throw rRes.error;
+
+        isCloudConnected = true;
+        updateSyncBadge(true);
+        document.getElementById('seedCloudBtn').classList.remove('hidden');
+
+        if (mRes.data.length > 0 || aRes.data.length > 0) {
+          if (mRes.data.length > 0) state.members = mRes.data;
+          if (aRes.data.length > 0) {
+            state.albums = aRes.data.map(a => ({
+              ...a,
+              rymRank: a.rym_rank
+            }));
+          }
+          state.ratings = rRes.data.map(r => ({
+            album_id: r.album_id,
+            member_id: r.member_id,
+            score: Number(r.score),
+            note: r.note || ''
+          }));
+
+          if (!state.members.some(m => m.id === state.activeUserId)) {
+            state.activeUserId = state.members[0]?.id || 'm1';
+          }
+          if (!state.members.some(m => m.id === state.inspectedUserId)) {
+            state.inspectedUserId = state.activeUserId;
+          }
+          saveLocalState();
+          hydrateMissingCovers();
+          renderAll();
+          statusBox.textContent = `Connected! Synced ${state.albums.length} albums & ${state.ratings.length} ratings live.`;
+        } else {
+          statusBox.textContent = 'Connected to empty database. Click "Seed Canon to Cloud" to push starter albums & members.';
+        }
+
+        subscribeToRealtime();
+      } catch (err) {
+        console.error('Supabase connection error:', err);
+        isCloudConnected = false;
+        updateSyncBadge(false);
+        statusBox.textContent = `Connection failed: ${err.message || 'Check URL, Anon Key, and SQL tables.'}`;
+        if (!silent) alert('Could not connect to Supabase: ' + (err.message || 'Unknown error'));
+      }
+    }
+
+    function subscribeToRealtime() {
+      if (!supabaseClient) return;
+      if (supabaseChannel) {
+        supabaseClient.removeChannel(supabaseChannel);
+      }
+
+      supabaseChannel = supabaseClient
+        .channel('soundtable-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, async () => {
+          const { data } = await supabaseClient.from('members').select('*').order('created_at', { ascending: true });
+          if (data && data.length > 0) {
+            state.members = data;
+            saveLocalState();
+            renderAll();
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'albums' }, async () => {
+          const { data } = await supabaseClient.from('albums').select('*').order('created_at', { ascending: true });
+          if (data) {
+            state.albums = data.map(a => ({ ...a, rymRank: a.rym_rank }));
+            saveLocalState();
+            renderAll();
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'ratings' }, async () => {
+          const { data } = await supabaseClient.from('ratings').select('*');
+          if (data) {
+            state.ratings = data.map(r => ({
+              album_id: r.album_id,
+              member_id: r.member_id,
+              score: Number(r.score),
+              note: r.note || ''
+            }));
+            saveLocalState();
+            renderAll();
+            if (state.selectedAlbumId && !document.getElementById('rateModal').classList.contains('hidden')) {
+              renderBreakdownModal(state.selectedAlbumId);
+            }
+          }
+        })
+        .subscribe();
+    }
+
+    async function seedStarterDataToSupabase() {
+      if (!isCloudConnected || !supabaseClient) return;
+      const statusBox = document.getElementById('syncModalStatus');
+      statusBox.textContent = 'Seeding starter members, albums, and ratings...';
+
+      try {
+        await supabaseClient.from('members').upsert(
+          state.members.map(m => ({ id: m.id, name: m.name, tag: m.tag, color: m.color }))
+        );
+        await supabaseClient.from('albums').upsert(
+          state.albums.map(a => ({
+            id: a.id,
+            title: a.title,
+            artist: a.artist,
+            year: a.year,
+            genre: a.genre || 'Album',
+            rym_rank: a.rymRank || null,
+            descriptors: a.descriptors || [],
+            cover: a.cover || null
+          }))
+        );
+        await supabaseClient.from('ratings').upsert(
+          state.ratings.map(r => ({
+            album_id: r.album_id,
+            member_id: r.member_id,
+            score: r.score,
+            note: r.note || ''
+          }))
+        );
+        statusBox.textContent = 'Starter canon seeded to Supabase! Everyone connected will now see it.';
+      } catch (err) {
+        statusBox.textContent = 'Seed error: ' + err.message;
+      }
+    }
+
+    function disconnectSupabase() {
+      localStorage.removeItem(SB_CREDS_KEY);
+      if (supabaseClient && supabaseChannel) {
+        supabaseClient.removeChannel(supabaseChannel);
+      }
+      supabaseClient = null;
+      isCloudConnected = false;
+      updateSyncBadge(false);
+      document.getElementById('seedCloudBtn').classList.add('hidden');
+      document.getElementById('syncModalStatus').textContent = 'Disconnected. Running in Local Browser Mode.';
+    }
+
+    function updateSyncBadge(connected) {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncLabel');
+      if (connected) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        label.textContent = 'Live Sync';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        label.textContent = 'Local Mode';
+      }
+    }
+
+    // =========================================================================
+    // 5. SCORING & CONSENSUS CALCULATIONS
+    // =========================================================================
+    function getAlbumStats(albumId) {
+      const validMemberIds = new Set(state.members.map(m => m.id));
+      const albumRatings = state.ratings.filter(r => r.album_id === albumId && validMemberIds.has(r.member_id));
+
+      if (albumRatings.length === 0) {
+        return { avg: null, count: 0, spread: 0, min: null, max: null, ratings: [] };
+      }
+
+      const scores = albumRatings.map(r => Number(r.score));
+      const sum = scores.reduce((a, b) => a + b, 0);
+      const avg = sum / scores.length;
+      const min = Math.min(...scores);
+      const max = Math.max(...scores);
+      const spread = max - min;
+
+      return { avg, count: albumRatings.length, spread, min, max, ratings: albumRatings };
+    }
+
+    function getScoreBadgeStyle(score) {
+      if (score === null || score === undefined) return 'bg-gray-100 text-gray-500 border-gray-200';
+      if (score >= 9.0) return 'bg-emerald-50 text-emerald-700 border-emerald-300';
+      if (score >= 8.0) return 'bg-blue-50 text-blue-700 border-blue-300';
+      if (score >= 6.5) return 'bg-amber-50 text-amber-700 border-amber-300';
+      return 'bg-red-50 text-red-700 border-red-300';
+    }
+
+    function getSpreadBadge(spread, count) {
+      if (count < 2) return { label: '1 Rating', cls: 'bg-gray-100 text-gray-500' };
+      if (spread <= 0.7) return { label: `Unanimous (±${spread.toFixed(1)})`, cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200' };
+      if (spread <= 1.6) return { label: `Mild Split (±${spread.toFixed(1)})`, cls: 'bg-blue-50 text-blue-700 border border-blue-200' };
+      return { label: `Divisive (±${spread.toFixed(1)})`, cls: 'bg-amber-50 text-amber-700 border border-amber-200' };
+    }
+
+    // =========================================================================
+    // 6. RENDERING: HEADER, CHART LEADERBOARD & USER PROFILES
+    // =========================================================================
+    function renderAll() {
+      renderHeaderControls();
+      renderTelemetry();
+      renderChart();
+      if (state.currentView === 'profile') {
+        renderProfile();
+      }
+    }
+
+    function renderHeaderControls() {
+      const select = document.getElementById('activeUserSelect');
+      select.innerHTML = state.members.map(m =>
+        `<option value="${m.id}" ${m.id === state.activeUserId ? 'selected' : ''}>${escapeHtml(m.name)}</option>`
+      ).join('');
+
+      const activeMember = state.members.find(m => m.id === state.activeUserId) || state.members[0];
+      if (activeMember) {
+        document.getElementById('activeUserDot').style.backgroundColor = activeMember.color;
+      }
+
+      document.getElementById('memberCountBadge').textContent = `${state.members.length} / 10`;
+
+      const quickBar = document.getElementById('memberQuickBar');
+      quickBar.innerHTML = state.members.map(m => `
+        <button onclick="inspectUserProfile('${m.id}')" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-[#E2E6EC] bg-[#F7F8FA] hover:bg-white hover:border-blue-400 transition" title="View ${escapeHtml(m.name)}'s ratings & distribution">
+          <span class="w-2 h-2 rounded-full" style="background:${m.color}"></span>
+          <span>${escapeHtml(m.name)}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderTelemetry() {
+      document.getElementById('statAlbumCount').textContent = state.albums.length;
+      const validMemberIds = new Set(state.members.map(m => m.id));
+      const validRatings = state.ratings.filter(r => validMemberIds.has(r.member_id));
+      document.getElementById('statRatingCount').textContent = validRatings.length;
+
+      if (validRatings.length > 0) {
+        const mean = validRatings.reduce((acc, r) => acc + Number(r.score), 0) / validRatings.length;
+        document.getElementById('statCircleMean').textContent = mean.toFixed(2);
+      } else {
+        document.getElementById('statCircleMean').textContent = '—';
+      }
+    }
+
+    function renderChart() {
+      const sortMode = document.getElementById('chartSortSelect').value;
+      const filterMode = document.getElementById('chartFilterSelect').value;
+
+      let enriched = state.albums.map(album => {
+        const stats = getAlbumStats(album.id);
+        const myRating = state.ratings.find(r => r.album_id === album.id && r.member_id === state.activeUserId);
+        return { album, stats, myRating };
+      });
+
+      if (filterMode === 'unrated_by_me') {
+        enriched = enriched.filter(item => !item.myRating);
+      } else if (filterMode === 'rated_by_all') {
+        enriched = enriched.filter(item => item.stats.count === state.members.length);
+      } else if (filterMode === 'acclaimed') {
+        enriched = enriched.filter(item => item.stats.avg !== null && item.stats.avg >= 9.0);
+      }
+
+      enriched.sort((a, b) => {
+        const avgA = a.stats.avg ?? -1;
+        const avgB = b.stats.avg ?? -1;
+        if (sortMode === 'avg_desc') return avgB - avgA || b.stats.count - a.stats.count;
+        if (sortMode === 'avg_asc') return (a.stats.avg ?? 99) - (b.stats.avg ?? 99);
+        if (sortMode === 'rym_asc') return (a.album.rymRank ?? 9999) - (b.album.rymRank ?? 9999);
+        if (sortMode === 'controversy_desc') return b.stats.spread - a.stats.spread;
+        if (sortMode === 'unanimous_asc') return a.stats.spread - b.stats.spread;
+        if (sortMode === 'year_desc') return b.album.year - a.album.year;
+        if (sortMode === 'year_asc') return a.album.year - b.album.year;
+        return 0;
+      });
+
+      const container = document.getElementById('albumLeaderboard');
+      if (enriched.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white border border-[#E2E6EC] rounded-xl p-10 text-center text-sm text-gray-500">
+            No albums match the current filter. Try switching filters or adding an album from RateYourMusic.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = enriched.map((item, idx) => {
+        const { album, stats, myRating } = item;
+        const rank = idx + 1;
+        const avgDisplay = stats.avg !== null ? stats.avg.toFixed(2) : '—';
+        const scoreCls = getScoreBadgeStyle(stats.avg);
+        const spreadInfo = getSpreadBadge(stats.spread, stats.count);
+
+        const memberPills = state.members.map(m => {
+          const r = stats.ratings.find(x => x.member_id === m.id);
+          const val = r ? Number(r.score).toFixed(1) : '—';
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono-num border ${r ? 'bg-white border-gray-200 text-gray-800' : 'bg-gray-50 border-gray-100 text-gray-400'}">
+              <span class="w-1.5 h-1.5 rounded-full" style="background:${m.color}"></span>
+              <span class="font-sans font-medium text-gray-600">${escapeHtml(m.name)}:</span>
+              <strong>${val}</strong>
+            </span>
+          `;
+        }).join('');
+
+        return `
+          <div onclick="openRateModal('${album.id}')" class="bg-white border border-[#E2E6EC] hover:border-[#2563EB] rounded-xl p-4 transition shadow-2xs hover:shadow-md cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-8 text-center shrink-0">
+                <span class="font-mono-num font-extrabold text-base ${rank <= 3 ? 'text-[#2563EB]' : 'text-gray-400'}">#${rank}</span>
+              </div>
+
+              ${renderCoverHtml(album, 'w-16 h-16')}
+
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-extrabold text-base text-gray-900 truncate">${escapeHtml(album.title)}</h3>
+                  ${album.rymRank ? `<span class="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">RYM #${album.rymRank}</span>` : ''}
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${spreadInfo.cls}">${spreadInfo.label}</span>
+                </div>
+                <p class="text-xs text-gray-600 mt-0.5">
+                  <strong class="font-semibold text-gray-800">${escapeHtml(album.artist)}</strong> · <span class="font-mono-num">${album.year}</span> · ${escapeHtml(album.genre || 'Album')}
+                </p>
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  ${memberPills}
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Consensus Score Box -->
+            <div class="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
+              <div class="px-3.5 py-1.5 rounded-xl border text-center ${scoreCls}">
+                <div class="font-mono-num font-extrabold text-xl leading-none">${avgDisplay}</div>
+                <div class="text-[10px] font-semibold uppercase tracking-wider mt-1 opacity-80">${stats.count}/${state.members.length} Rated</div>
+              </div>
+              <span class="text-[11px] font-semibold ${myRating ? 'text-gray-500' : 'text-[#2563EB]'}">
+                ${myRating ? `Your score: ${Number(myRating.score).toFixed(1)} ✎` : '+ Rate now'}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchView(view) {
+      state.currentView = view;
+      const chartView = document.getElementById('chartView');
+      const profileView = document.getElementById('profileView');
+      const tabChart = document.getElementById('tabChartBtn');
+      const tabProf = document.getElementById('tabProfileBtn');
+
+      if (view === 'chart') {
+        chartView.classList.remove('hidden');
+        profileView.classList.add('hidden');
+        tabChart.className = 'px-3 py-1 rounded-md font-semibold bg-white text-[#111827] border border-[#E2E6EC] shadow-2xs transition';
+        tabProf.className = 'px-3 py-1 rounded-md font-semibold text-gray-600 hover:text-gray-900 hover:bg-white/60 border border-transparent transition';
+        renderChart();
+      } else {
+        chartView.classList.add('hidden');
+        profileView.classList.remove('hidden');
+        tabProf.className = 'px-3 py-1 rounded-md font-semibold bg-white text-[#111827] border border-[#E2E6EC] shadow-2xs transition';
+        tabChart.className = 'px-3 py-1 rounded-md font-semibold text-gray-600 hover:text-gray-900 hover:bg-white/60 border border-transparent transition';
+        renderProfile();
+      }
+    }
+
+    function inspectUserProfile(memberId) {
+      state.inspectedUserId = memberId;
+      state.profileBucketFilter = null;
+      switchView('profile');
+    }
+
+    function setProfileBucketFilter(bucketIdx) {
+      state.profileBucketFilter = state.profileBucketFilter === bucketIdx ? null : bucketIdx;
+      renderProfile();
+    }
+
+    function renderProfile() {
+      const member = state.members.find(m => m.id === state.inspectedUserId) || state.members[0];
+      if (!member) return;
+
+      document.getElementById('profileAvatar').style.backgroundColor = member.color;
+      document.getElementById('profileAvatar').textContent = member.name.slice(0, 2).toUpperCase();
+      document.getElementById('profileName').textContent = member.name;
+      document.getElementById('profileTag').textContent = member.tag || 'Listener';
+
+      // Member switcher pills
+      document.getElementById('profileMemberPills').innerHTML = state.members.map(m => `
+        <button onclick="inspectUserProfile('${m.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 ${m.id === member.id ? 'bg-[#111827] text-white border-[#111827]' : 'bg-[#F7F8FA] text-gray-700 border-[#E2E6EC] hover:bg-white'}">
+          <span class="w-2 h-2 rounded-full" style="background:${m.color}"></span>
+          <span>${escapeHtml(m.name)}</span>
+        </button>
+      `).join('');
+
+      // Gather user ratings joined with albums
+      const userRatings = state.ratings
+        .filter(r => r.member_id === member.id)
+        .map(r => {
+          const album = state.albums.find(a => a.id === r.album_id);
+          if (!album) return null;
+          const stats = getAlbumStats(album.id);
+          const delta = stats.avg !== null ? Number(r.score) - stats.avg : 0;
+          return { rating: r, album, stats, delta };
+        })
+        .filter(Boolean);
+
+      const validMemberIds = new Set(state.members.map(m => m.id));
+      const allGroupRatings = state.ratings.filter(r => validMemberIds.has(r.member_id));
+      const groupMean = allGroupRatings.length
+        ? allGroupRatings.reduce((acc, r) => acc + Number(r.score), 0) / allGroupRatings.length
+        : 0;
+
+      const userMean = userRatings.length
+        ? userRatings.reduce((acc, x) => acc + Number(x.rating.score), 0) / userRatings.length
+        : null;
+
+      document.getElementById('profileSubtitle').textContent =
+        `Rated ${userRatings.length} of ${state.albums.length} circle albums (${Math.round((userRatings.length / Math.max(1, state.albums.length)) * 100)}% coverage)`;
+      document.getElementById('profStatAvg').textContent = userMean !== null ? userMean.toFixed(2) : '—';
+      document.getElementById('profStatCount').textContent = `${userRatings.length} / ${state.albums.length}`;
+
+      if (userMean !== null) {
+        const diff = userMean - groupMean;
+        const sign = diff >= 0 ? '+' : '';
+        document.getElementById('profStatDelta').textContent = `${sign}${diff.toFixed(2)}`;
+      } else {
+        document.getElementById('profStatDelta').textContent = '0.00';
+      }
+
+      // Top genre
+      const genreCounts = {};
+      userRatings.forEach(x => {
+        const g = x.album.genre || 'Album';
+        genreCounts[g] = (genreCounts[g] || 0) + 1;
+      });
+      const topGenre = Object.entries(genreCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+      document.getElementById('profStatGenre').textContent = topGenre;
+
+      // Distribution Buckets
+      const buckets = [
+        { label: '0.0–2.9', min: 0, max: 2.99, color: 'bg-red-500' },
+        { label: '3.0–4.9', min: 3.0, max: 4.99, color: 'bg-orange-500' },
+        { label: '5.0–6.9', min: 5.0, max: 6.99, color: 'bg-amber-500' },
+        { label: '7.0–7.9', min: 7.0, max: 7.99, color: 'bg-sky-500' },
+        { label: '8.0–8.9', min: 8.0, max: 8.99, color: 'bg-blue-600' },
+        { label: '9.0–10', min: 9.0, max: 10.0, color: 'bg-emerald-500' }
+      ];
+
+      const counts = buckets.map(b =>
+        userRatings.filter(x => Number(x.rating.score) >= b.min && Number(x.rating.score) <= b.max).length
+      );
+      const maxCount = Math.max(1, ...counts);
+
+      document.getElementById('clearBucketFilterBtn').classList.toggle('hidden', state.profileBucketFilter === null);
+
+      document.getElementById('distributionChart').innerHTML = buckets.map((b, i) => {
+        const c = counts[i];
+        const heightPct = Math.round((c / maxCount) * 100);
+        const isSelected = state.profileBucketFilter === i;
+        return `
+          <button onclick="setProfileBucketFilter(${i})" class="flex flex-col items-center h-full justify-end group focus:outline-none">
+            <span class="text-[11px] font-mono-num font-bold text-gray-700 mb-1">${c}</span>
+            <div class="w-full bg-gray-200/70 rounded-t-md h-24 flex items-end overflow-hidden p-0.5 ${isSelected ? 'ring-2 ring-[#2563EB]' : ''}">
+              <div class="w-full ${b.color} rounded-t-sm transition-all duration-300 group-hover:opacity-85" style="height:${Math.max(c > 0 ? 10 : 0, heightPct)}%"></div>
+            </div>
+            <span class="text-[10px] font-mono-num font-semibold text-gray-500 mt-1.5">${b.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      // Apply Bucket Filter & AOTY Sort
+      let filtered = [...userRatings];
+      if (state.profileBucketFilter !== null) {
+        const b = buckets[state.profileBucketFilter];
+        filtered = filtered.filter(x => Number(x.rating.score) >= b.min && Number(x.rating.score) <= b.max);
+      }
+
+      const sortMode = document.getElementById('profileSortSelect').value;
+      filtered.sort((a, b) => {
+        if (sortMode === 'score_desc') return Number(b.rating.score) - Number(a.rating.score);
+        if (sortMode === 'score_asc') return Number(a.rating.score) - Number(b.rating.score);
+        if (sortMode === 'overrate_desc') return b.delta - a.delta;
+        if (sortMode === 'underrate_desc') return a.delta - b.delta;
+        if (sortMode === 'year_desc') return b.album.year - a.album.year;
+        if (sortMode === 'year_asc') return a.album.year - b.album.year;
+        if (sortMode === 'title_asc') return a.album.title.localeCompare(b.album.title);
+        if (sortMode === 'artist_asc') return a.album.artist.localeCompare(b.album.artist);
+        return 0;
+      });
+
+      document.getElementById('profileListCount').textContent = filtered.length;
+
+      const listEl = document.getElementById('profileRatingsList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="p-8 text-center text-xs text-gray-500">No rated albums in this view.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const { rating, album, stats, delta } = item;
+        const score = Number(rating.score);
+        const deltaStr = `${delta >= 0 ? '+' : ''}${delta.toFixed(2)} vs group`;
+        return `
+          <div onclick="openRateModal('${album.id}')" class="p-3.5 hover:bg-[#F7F8FA] transition cursor-pointer flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+              ${renderCoverHtml(album, 'w-12 h-12')}
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-gray-900 truncate">${escapeHtml(album.title)}</div>
+                <div class="text-xs text-gray-500">${escapeHtml(album.artist)} · <span class="font-mono-num">${album.year}</span></div>
+                ${rating.note ? `<p class="text-xs text-gray-600 italic mt-0.5 truncate">"${escapeHtml(rating.note)}"</p>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <div class="text-right hidden sm:block">
+                <div class="text-[11px] font-mono-num text-gray-500">Group: ${stats.avg ? stats.avg.toFixed(2) : '—'}</div>
+                <div class="text-[10px] font-mono-num ${delta >= 0.3 ? 'text-emerald-600' : delta <= -0.3 ? 'text-amber-600' : 'text-gray-400'}">${deltaStr}</div>
+              </div>
+              <div class="px-3 py-1 rounded-lg border font-mono-num font-extrabold text-base ${getScoreBadgeStyle(score)}">
+                ${score.toFixed(1)}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. RATING MODAL & BREAKDOWN
+    // =========================================================================
+    function openRateModal(albumId) {
+      state.selectedAlbumId = albumId;
+      renderBreakdownModal(albumId);
+      openModal('rateModal');
+    }
+
+    function renderBreakdownModal(albumId) {
+      const album = state.albums.find(a => a.id === albumId);
+      if (!album) return;
+
+      const stats = getAlbumStats(albumId);
+      const activeMember = state.members.find(m => m.id === state.activeUserId) || state.members[0];
+      const existingRating = state.ratings.find(r => r.album_id === albumId && r.member_id === activeMember.id);
+
+      const initialScore = existingRating ? Number(existingRating.score) : 8.5;
+      document.getElementById('rateModalUserLabel').textContent = activeMember.name;
+      document.getElementById('rateNumberInput').value = initialScore.toFixed(1);
+      document.getElementById('rateRangeInput').value = initialScore.toFixed(1);
+      document.getElementById('rateNoteInput').value = existingRating?.note || '';
+
+      const rymSearchUrl = `https://rateyourmusic.com/search?searchterm=${encodeURIComponent(album.artist + ' ' + album.title)}&searchtype=l`;
+
+      document.getElementById('rateModalHeader').innerHTML = `
+        <div class="flex items-center gap-3.5 min-w-0">
+          ${renderCoverHtml(album, 'w-16 h-16')}
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-extrabold text-lg text-gray-900 truncate">${escapeHtml(album.title)}</h3>
+              ${album.rymRank ? `<span class="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">RYM #${album.rymRank}</span>` : ''}
+            </div>
+            <p class="text-xs text-gray-600">${escapeHtml(album.artist)} · ${album.year} · ${escapeHtml(album.genre || 'Album')}</p>
+            <a href="${rymSearchUrl}" target="_blank" rel="noopener" class="inline-block mt-1 text-[11px] font-semibold text-[#2563EB] hover:underline">
+              View on RateYourMusic ↗
+            </a>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="px-3 py-1.5 rounded-xl border text-center ${getScoreBadgeStyle(stats.avg)}">
+            <div class="font-mono-num font-extrabold text-lg leading-none">${stats.avg !== null ? stats.avg.toFixed(2) : '—'}</div>
+            <div class="text-[10px] font-semibold uppercase mt-0.5">Consensus</div>
+          </div>
+          <button onclick="closeModal('rateModal')" class="text-gray-400 hover:text-gray-700 font-bold text-base p-1">✕</button>
+        </div>
+      `;
+
+      // Biggest Fan & Harshest Critic
+      if (stats.ratings.length >= 2) {
+        const sorted = [...stats.ratings].sort((a, b) => Number(b.score) - Number(a.score));
+        const topMember = state.members.find(m => m.id === sorted[0].member_id);
+        const lowMember = state.members.find(m => m.id === sorted[sorted.length - 1].member_id);
+        document.getElementById('breakdownHighlights').innerHTML = `
+          <span>Fan: <strong>${escapeHtml(topMember?.name || '')}</strong> (${Number(sorted[0].score).toFixed(1)})</span> ·
+          <span>Critic: <strong>${escapeHtml(lowMember?.name || '')}</strong> (${Number(sorted[sorted.length - 1].score).toFixed(1)})</span>
+        `;
+      } else {
+        document.getElementById('breakdownHighlights').textContent = '';
+      }
+
+      document.getElementById('memberBreakdownList').innerHTML = state.members.map(m => {
+        const r = stats.ratings.find(x => x.member_id === m.id);
+        const pct = r ? Math.round((Number(r.score) / 10) * 100) : 0;
+        return `
+          <div class="p-2.5 rounded-lg border border-[#E2E6EC] bg-white">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${m.color}"></span>
+                <strong class="text-gray-900">${escapeHtml(m.name)}</strong>
+                <span class="text-gray-400 text-[11px]">${escapeHtml(m.tag || '')}</span>
+              </div>
+              <span class="font-mono-num font-extrabold ${r ? 'text-gray-900' : 'text-gray-400'}">
+                ${r ? Number(r.score).toFixed(1) + ' / 10' : 'Not rated'}
+              </span>
+            </div>
+            <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${m.color}"></div>
+            </div>
+            ${r?.note ? `<p class="text-[11px] text-gray-600 mt-1.5 italic">"${escapeHtml(r.note)}"</p>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncSliderFromInput(val) {
+      const clamped = Math.max(0, Math.min(10, parseFloat(val) || 0));
+      document.getElementById('rateRangeInput').value = clamped.toFixed(1);
+    }
+
+    function syncInputFromSlider(val) {
+      document.getElementById('rateNumberInput').value = parseFloat(val).toFixed(1);
+    }
+
+    function setQuickScore(val) {
+      document.getElementById('rateNumberInput').value = val.toFixed(1);
+      document.getElementById('rateRangeInput').value = val.toFixed(1);
+    }
+
+    async function saveCurrentUserRating() {
+      const albumId = state.selectedAlbumId;
+      const memberId = state.activeUserId;
+      const rawScore = parseFloat(document.getElementById('rateNumberInput').value);
+      if (isNaN(rawScore) || rawScore < 0 || rawScore > 10) {
+        alert('Please enter a valid score between 0.0 and 10.0.');
+        return;
+      }
+      const score = Math.round(rawScore * 10) / 10;
+      const note = document.getElementById('rateNoteInput').value.trim().slice(0, 140);
+
+      const idx = state.ratings.findIndex(r => r.album_id === albumId && r.member_id === memberId);
+      if (idx >= 0) {
+        state.ratings[idx] = { album_id: albumId, member_id: memberId, score, note };
+      } else {
+        state.ratings.push({ album_id: albumId, member_id: memberId, score, note });
+      }
+
+      saveLocalState();
+      renderAll();
+      renderBreakdownModal(albumId);
+
+      if (isCloudConnected && supabaseClient) {
+        await supabaseClient.from('ratings').upsert({
+          album_id: albumId,
+          member_id: memberId,
+          score,
+          note,
+          updated_at: new Date().toISOString()
+        });
+      }
+    }
+
+    async function deleteCurrentUserRating() {
+      const albumId = state.selectedAlbumId;
+      const memberId = state.activeUserId;
+      state.ratings = state.ratings.filter(r => !(r.album_id === albumId && r.member_id === memberId));
+      saveLocalState();
+      renderAll();
+      renderBreakdownModal(albumId);
+
+      if (isCloudConnected && supabaseClient) {
+        await supabaseClient.from('ratings').delete().match({ album_id: albumId, member_id: memberId });
+      }
+    }
+
+    // =========================================================================
+    // 8. LIVE AUTOCOMPLETE SEARCH (RYM CANON + ITUNES GLOBAL API)
+    // =========================================================================
+    let searchDebounceTimer = null;
+
+    function setupAutocomplete(inputEl, dropdownEl, onSelectResult) {
+      inputEl.addEventListener('input', () => {
+        const query = inputEl.value.trim();
+        if (inputEl.id === 'globalSearchInput') {
+          document.getElementById('clearGlobalSearchBtn').classList.toggle('hidden', !query);
+        }
+        if (query.length < 2) {
+          dropdownEl.classList.add('hidden');
+          return;
+        }
+
+        const qLower = query.toLowerCase();
+        const localMatches = RYM_CANON.filter(a =>
+          a.title.toLowerCase().includes(qLower) || a.artist.toLowerCase().includes(qLower)
+        ).slice(0, 5);
+
+        renderAutocompleteResults(dropdownEl, localMatches, [], true, onSelectResult);
+
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(async () => {
+          try {
+            const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=8`);
+            const data = await res.json();
+            const liveMatches = (data.results || []).map(item => ({
+              id: 'itunes-' + item.collectionId,
+              title: item.collectionName,
+              artist: item.artistName,
+              year: item.releaseDate ? new Date(item.releaseDate).getFullYear() : 2024,
+              genre: item.primaryGenreName || 'Album',
+              rymRank: null,
+              cover: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '600x600bb') : null
+            }));
+            renderAutocompleteResults(dropdownEl, localMatches, liveMatches, false, onSelectResult);
+          } catch (e) {
+            renderAutocompleteResults(dropdownEl, localMatches, [], false, onSelectResult);
+          }
+        }, 250);
+      });
+    }
+
+    function renderAutocompleteResults(dropdownEl, canonMatches, liveMatches, isLoading, onSelectResult) {
+      const seenKeys = new Set();
+      const combined = [];
+
+      for (const item of canonMatches) {
+        const key = `${item.title.toLowerCase()}|${item.artist.toLowerCase()}`;
+        seenKeys.add(key);
+        const existingInCircle = state.albums.find(a =>
+          a.title.toLowerCase() === item.title.toLowerCase() && a.artist.toLowerCase() === item.artist.toLowerCase()
+        );
+        combined.push({ ...item, cover: existingInCircle?.cover || item.cover || null, inCircleId: existingInCircle?.id || null });
+      }
+
+      for (const item of liveMatches) {
+        const key = `${item.title.toLowerCase()}|${item.artist.toLowerCase()}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          const existingInCircle = state.albums.find(a =>
+            a.title.toLowerCase() === item.title.toLowerCase() && a.artist.toLowerCase() === item.artist.toLowerCase()
+          );
+          combined.push({ ...item, inCircleId: existingInCircle?.id || null });
+        }
+      }
+
+      if (combined.length === 0 && !isLoading) {
+        dropdownEl.innerHTML = `<div class="p-3 text-xs text-gray-500">No matches found. You can still add any album manually.</div>`;
+        dropdownEl.classList.remove('hidden');
+        return;
+      }
+
+      dropdownEl.innerHTML = combined.map((item, idx) => `
+        <button type="button" data-idx="${idx}" class="ac-item w-full text-left px-3 py-2.5 hover:bg-blue-50/70 border-b border-gray-100 last:border-b-0 flex items-center justify-between gap-3 transition">
+          <div class="flex items-center gap-2.5 min-w-0">
+            ${renderCoverHtml(item, 'w-10 h-10')}
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-gray-900 truncate">${escapeHtml(item.title)}</div>
+              <div class="text-[11px] text-gray-500 truncate">${escapeHtml(item.artist)} · ${item.year}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${item.rymRank ? `<span class="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">RYM #${item.rymRank}</span>` : ''}
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded ${item.inCircleId ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-[#2563EB]'}">
+              ${item.inCircleId ? 'Rate ★' : '+ Add'}
+            </span>
+          </div>
+        </button>
+      `).join('') + (isLoading ? `<div class="px-3 py-1.5 text-[11px] text-gray-400 bg-gray-50">Searching live global catalog...</div>` : '');
+
+      dropdownEl.classList.remove('hidden');
+      dropdownEl.querySelectorAll('.ac-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const chosen = combined[Number(btn.dataset.idx)];
+          dropdownEl.classList.add('hidden');
+          onSelectResult(chosen);
+        });
+      });
+    }
+
+    function clearGlobalSearch() {
+      const input = document.getElementById('globalSearchInput');
+      input.value = '';
+      document.getElementById('clearGlobalSearchBtn').classList.add('hidden');
+      document.getElementById('globalSearchDropdown').classList.add('hidden');
+    }
+
+    async function quickAddOrOpenAlbum(item) {
+      clearGlobalSearch();
+      if (item.inCircleId) {
+        openRateModal(item.inCircleId);
+        return;
+      }
+
+      const coverUrl = item.cover || (await fetchItunesArtwork(item.artist, item.title));
+      const newAlbum = {
+        id: 'alb-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: item.title,
+        artist: item.artist,
+        year: Number(item.year) || 2024,
+        genre: item.genre || 'Album',
+        rymRank: item.rymRank || null,
+        descriptors: item.descriptors || [],
+        cover: coverUrl || null
+      };
+
+      state.albums.unshift(newAlbum);
+      saveLocalState();
+      renderAll();
+
+      if (isCloudConnected && supabaseClient) {
+        await supabaseClient.from('albums').insert({
+          id: newAlbum.id,
+          title: newAlbum.title,
+          artist: newAlbum.artist,
+          year: newAlbum.year,
+          genre: newAlbum.genre,
+          rym_rank: newAlbum.rymRank,
+          descriptors: newAlbum.descriptors,
+          cover: newAlbum.cover
+        });
+      }
+
+      openRateModal(newAlbum.id);
+    }
+
+    async function handleAddAlbumSubmit(e) {
+      e.preventDefault();
+      const title = document.getElementById('addTitleInput').value.trim();
+      const artist = document.getElementById('addArtistInput').value.trim();
+      const year = parseInt(document.getElementById('addYearInput').value, 10) || 2024;
+      const genre = document.getElementById('addGenreInput').value.trim() || 'Album';
+      const initialScoreRaw = document.getElementById('addInitialScoreInput').value;
+      let cover = document.getElementById('addCoverUrlInput').value.trim() || null;
+      const rymRankVal = document.getElementById('addRymRankInput').value;
+      const rymRank = rymRankVal ? parseInt(rymRankVal, 10) : null;
+
+      if (!cover) {
+        cover = await fetchItunesArtwork(artist, title);
+      }
+
+      const newAlbum = {
+        id: 'alb-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title,
+        artist,
+        year,
+        genre,
+        rymRank,
+        descriptors: [],
+        cover
+      };
+
+      state.albums.unshift(newAlbum);
+
+      if (initialScoreRaw !== '') {
+        const parsed = Math.max(0, Math.min(10, Math.round(parseFloat(initialScoreRaw) * 10) / 10));
+        if (!isNaN(parsed)) {
+          state.ratings.push({
+            album_id: newAlbum.id,
+            member_id: state.activeUserId,
+            score: parsed,
+            note: ''
+          });
+        }
+      }
+
+      saveLocalState();
+      renderAll();
+      closeModal('addAlbumModal');
+      e.target.reset();
+      document.getElementById('addCoverPreview').innerHTML = 'COVER';
+
+      if (isCloudConnected && supabaseClient) {
+        await supabaseClient.from('albums').insert({
+          id: newAlbum.id,
+          title: newAlbum.title,
+          artist: newAlbum.artist,
+          year: newAlbum.year,
+          genre: newAlbum.genre,
+          rym_rank: newAlbum.rymRank,
+          descriptors: [],
+          cover: newAlbum.cover
+        });
+        if (initialScoreRaw !== '') {
+          const r = state.ratings.find(x => x.album_id === newAlbum.id && x.member_id === state.activeUserId);
+          if (r) {
+            await supabaseClient.from('ratings').upsert({
+              album_id: r.album_id,
+              member_id: r.member_id,
+              score: r.score,
+              note: ''
+            });
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. MEMBER MANAGEMENT (2 - 10 USERS)
+    // =========================================================================
+    function setActiveUser(userId) {
+      state.activeUserId = userId;
+      saveLocalState();
+      renderAll();
+    }
+
+    function renderMembersModal() {
+      const container = document.getElementById('membersListContainer');
+      container.innerHTML = state.members.map(m => {
+        const count = state.ratings.filter(r => r.member_id === m.id).length;
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-lg border border-[#E2E6EC] bg-[#F7F8FA]">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full" style="background:${m.color}"></span>
+              <div>
+                <div class="text-xs font-bold text-gray-900">${escapeHtml(m.name)}</div>
+                <div class="text-[11px] text-gray-500">${escapeHtml(m.tag || 'Member')} · ${count} ratings</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="closeModal('membersModal'); inspectUserProfile('${m.id}')" class="text-xs font-semibold text-[#2563EB] hover:underline">Profile</button>
+              ${state.members.length > 2 ? `<button onclick="removeMember('${m.id}')" class="text-xs font-semibold text-red-600 hover:underline">Remove</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleAddMember(e) {
+      e.preventDefault();
+      if (state.members.length >= 10) {
+        alert('Maximum of 10 members allowed in this private circle.');
+        return;
+      }
+      const name = document.getElementById('newMemberName').value.trim();
+      const tag = document.getElementById('newMemberTag').value.trim() || 'Listener';
+      if (!name) return;
+
+      const color = MEMBER_COLORS[state.members.length % MEMBER_COLORS.length];
+      const newMember = {
+        id: 'm-' + Date.now().toString(36),
+        name,
+        tag,
+        color
+      };
+
+      state.members.push(newMember);
+      state.activeUserId = newMember.id;
+      saveLocalState();
+      renderAll();
+      renderMembersModal();
+      e.target.reset();
+
+      if (isCloudConnected && supabaseClient) {
+        await supabaseClient.from('members').insert(newMember);
+      }
+    }
+
+    async function removeMember(memberId) {
+      if (state.members.length <= 2) {
+        alert('A minimum of 2 members is required.');
+        return;
+      }
+      state.members = state.members.filter(m => m.id !== memberId);
+      if (state.activeUserId === memberId) {
+        state.activeUserId = state.members[0].id;
+      }
+      saveLocalState();
+      renderAll();
+      renderMembersModal();
+
+      if (isCloudConnected && supabaseClient) {
+        await supabaseClient.from('members').delete().eq('id', memberId);
+      }
+    }
+
+    // =========================================================================
+    // 10. MODAL HELPERS & INITIALIZATION
+    // =========================================================================
+    function openModal(id) {
+      if (id === 'membersModal') renderMembersModal();
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!document.getElementById('globalSearchWrapper').contains(e.target)) {
+        document.getElementById('globalSearchDropdown').classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocalState();
+      renderAll();
+      hydrateMissingCovers();
+
+      setupAutocomplete(
+        document.getElementById('globalSearchInput'),
+        document.getElementById('globalSearchDropdown'),
+        (item) => quickAddOrOpenAlbum(item)
+      );
+
+      setupAutocomplete(
+        document.getElementById('modalAlbumSearchInput'),
+        document.getElementById('modalAlbumSearchDropdown'),
+        async (item) => {
+          document.getElementById('addTitleInput').value = item.title;
+          document.getElementById('addArtistInput').value = item.artist;
+          document.getElementById('addYearInput').value = item.year || 2024;
+          document.getElementById('addGenreInput').value = item.genre || 'Album';
+          document.getElementById('addRymRankInput').value = item.rymRank || '';
+          const cover = item.cover || (await fetchItunesArtwork(item.artist, item.title)) || '';
+          document.getElementById('addCoverUrlInput').value = cover;
+          document.getElementById('addCoverPreview').innerHTML = cover
+            ? `<img src="${cover}" class="w-full h-full object-cover" />`
+            : 'COVER';
+        }
+      );
+
+      initSupabaseFromSaved();
+    });
+  </script>
+</body>
+</html>
