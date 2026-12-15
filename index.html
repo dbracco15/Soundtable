@@ -504,50 +504,15 @@
     ];
 
     const DEFAULT_MEMBERS = [
-      { id: 'm1', name: 'Alex', tag: 'Art Rock', color: '#2563EB' },
-      { id: 'm2', name: 'Maya', tag: 'Hip Hop / R&B', color: '#059669' },
-      { id: 'm3', name: 'Devon', tag: 'Prog & Jazz', color: '#D97706' },
-      { id: 'm4', name: 'Sora', tag: 'Electronic', color: '#7C3AED' }
+      { id: 'm1', name: 'Danny', tag: '', color: '#2563EB' },
+      { id: 'm2', name: 'John', tag: '', color: '#059669' }
     ];
-
-    const DEFAULT_RATINGS = [
-      { album_id: 'ok-computer', member_id: 'm1', score: 9.8, note: 'Still sounds 10 years ahead of every rock record.' },
-      { album_id: 'ok-computer', member_id: 'm2', score: 9.1, note: 'Paranoid Android & Exit Music are untouchable.' },
-      { album_id: 'ok-computer', member_id: 'm3', score: 9.5, note: 'Immaculate pacing from Airbag to The Tourist.' },
-      { album_id: 'ok-computer', member_id: 'm4', score: 9.4, note: 'Cold textures that somehow hit emotionally.' },
-
-      { album_id: 'tpab', member_id: 'm1', score: 9.4, note: 'Monumental production and live jazz instrumentation.' },
-      { album_id: 'tpab', member_id: 'm2', score: 10.0, note: 'Greatest hip hop album ever constructed.' },
-      { album_id: 'tpab', member_id: 'm3', score: 9.7, note: 'Thundercat and Terrace Martin elevate every bar.' },
-      { album_id: 'tpab', member_id: 'm4', score: 9.2, note: 'Dense, rewarding on every relisten.' },
-
-      { album_id: 'loveless', member_id: 'm1', score: 9.6, note: 'Pure wall-of-sound bliss.' },
-      { album_id: 'loveless', member_id: 'm2', score: 7.8, note: 'Love the texture, vocals sit a bit too buried for me.' },
-      { album_id: 'loveless', member_id: 'm3', score: 8.4, note: 'Hypnotic guitar tuning.' },
-      { album_id: 'loveless', member_id: 'm4', score: 9.9, note: 'When You Sleep & Sometimes are perfection.' },
-
-      { album_id: 'crimson-king', member_id: 'm1', score: 9.0, note: '21st Century Schizoid Man still rips.' },
-      { album_id: 'crimson-king', member_id: 'm2', score: 8.5, note: 'Massive dynamic swings.' },
-      { album_id: 'crimson-king', member_id: 'm3', score: 9.9, note: 'The blueprint for progressive rock.' },
-
-      { album_id: 'madvillainy', member_id: 'm1', score: 9.1, note: 'Zero wasted seconds.' },
-      { album_id: 'madvillainy', member_id: 'm2', score: 9.7, note: 'DOOM + Madlib chemistry is undefeated.' },
-      { album_id: 'madvillainy', member_id: 'm4', score: 9.3, note: 'Beat switches every 90 seconds.' },
-
-      { album_id: 'kid-a', member_id: 'm1', score: 9.5, note: 'Everything In Its Right Place sets the tone.' },
-      { album_id: 'kid-a', member_id: 'm3', score: 8.8, note: 'The National Anthem brass section goes crazy.' },
-      { album_id: 'kid-a', member_id: 'm4', score: 9.8, note: 'Autechre/Aphex influence executed at arena scale.' },
-
-      { album_id: 'remain-in-light', member_id: 'm1', score: 9.2, note: 'Relentless groove on side A.' },
-      { album_id: 'remain-in-light', member_id: 'm2', score: 9.0, note: 'Once in a Lifetime never gets old.' },
-      { album_id: 'remain-in-light', member_id: 'm3', score: 9.3, note: 'Eno + Byrne peak.' },
-      { album_id: 'remain-in-light', member_id: 'm4', score: 9.1, note: 'Ahead of its time rhythmically.' }
-    ];
+    const DEFAULT_RATINGS = [];
 
     // =========================================================================
     // 2. APPLICATION STATE & STORAGE
     // =========================================================================
-    const STORAGE_KEY = 'soundtable_state_v3';
+    const STORAGE_KEY = 'soundtable_state_v4';
     const SB_CREDS_KEY = 'soundtable_sb_creds_v1';
 
     let state = {
