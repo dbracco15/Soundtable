@@ -323,7 +323,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: ADD ALBUM (WITH RYM + ITUNES LIVE AUTOCOMPLETE) -->
+  <!-- MODAL 2: ADD ALBUM (WITH RYM, ITUNES, AND MUSICBRAINZ LIVE AUTOCOMPLETE) -->
   <div id="addAlbumModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white border border-[#E2E6EC] rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
       <div class="p-4 border-b border-[#E2E6EC] flex items-center justify-between">
@@ -1339,12 +1339,24 @@
     }
 
     // =========================================================================
-    // 8. LIVE AUTOCOMPLETE SEARCH (RYM CANON + ITUNES GLOBAL API)
+    // 8. LIVE AUTOCOMPLETE SEARCH (RYM CANON + ITUNES + MUSICBRAINZ)
     // =========================================================================
     let searchDebounceTimer = null;
+    let autocompleteRequestId = 0;
+
+    async function fetchSearchJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Album catalog request failed (${response.status}).`);
+      return response.json();
+    }
+
+    function isPureSingle(item) {
+      return Number(item.trackCount) === 1 || /\s-\s*single(?:\b|$)/i.test(item.collectionName || '');
+    }
 
     function setupAutocomplete(inputEl, dropdownEl, onSelectResult) {
       inputEl.addEventListener('input', () => {
+        const requestId = ++autocompleteRequestId;
         const query = inputEl.value.trim();
         if (inputEl.id === 'globalSearchInput') {
           document.getElementById('clearGlobalSearchBtn').classList.toggle('hidden', !query);
@@ -1363,10 +1375,21 @@
 
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = setTimeout(async () => {
-          try {
-            const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=8`);
-            const data = await res.json();
-            const liveMatches = (data.results || []).map(item => ({
+          const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=album&limit=50`;
+          const musicBrainzQuery = `${query} AND primarytype:Album`;
+          const musicBrainzUrl = `https://musicbrainz.org/ws/2/release-group/?query=${encodeURIComponent(musicBrainzQuery)}&fmt=json&limit=25`;
+          const [itunesResult, musicBrainzResult] = await Promise.allSettled([
+            fetchSearchJson(itunesUrl),
+            fetchSearchJson(musicBrainzUrl)
+          ]);
+
+          if (requestId !== autocompleteRequestId || inputEl.value.trim() !== query) return;
+
+          const itunesData = itunesResult.status === 'fulfilled' ? itunesResult.value : null;
+          const musicBrainzData = musicBrainzResult.status === 'fulfilled' ? musicBrainzResult.value : null;
+          const itunesMatches = (itunesData?.results || [])
+            .filter(item => item.collectionName && item.artistName && !isPureSingle(item))
+            .map(item => ({
               id: 'itunes-' + item.collectionId,
               title: item.collectionName,
               artist: item.artistName,
@@ -1375,15 +1398,35 @@
               rymRank: null,
               cover: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '600x600bb') : null
             }));
-            renderAutocompleteResults(dropdownEl, localMatches, liveMatches, false, onSelectResult);
-          } catch (e) {
-            renderAutocompleteResults(dropdownEl, localMatches, [], false, onSelectResult);
-          }
-        }, 250);
+          const musicBrainzMatches = (musicBrainzData?.['release-groups'] || [])
+            .filter(item => item['primary-type'] === 'Album' && item.title && item['artist-credit']?.length)
+            .map(item => ({
+              id: 'musicbrainz-' + item.id,
+              title: item.title,
+              artist: item['artist-credit']
+                .map(credit => typeof credit === 'string' ? credit : credit.name || credit.artist?.name || '')
+                .filter(Boolean)
+                .join(', '),
+              year: Number(item['first-release-date']?.slice(0, 4)) || 2024,
+              genre: 'Album',
+              rymRank: null,
+              cover: null
+            }));
+
+          const catalogSearchFailed = !itunesData || !musicBrainzData;
+          renderAutocompleteResults(
+            dropdownEl,
+            localMatches,
+            [...musicBrainzMatches, ...itunesMatches],
+            false,
+            onSelectResult,
+            catalogSearchFailed
+          );
+        }, 1000);
       });
     }
 
-    function renderAutocompleteResults(dropdownEl, canonMatches, liveMatches, isLoading, onSelectResult) {
+    function renderAutocompleteResults(dropdownEl, canonMatches, liveMatches, isLoading, onSelectResult, catalogSearchFailed = false) {
       const seenKeys = new Set();
       const combined = [];
 
@@ -1408,7 +1451,10 @@
       }
 
       if (combined.length === 0 && !isLoading) {
-        dropdownEl.innerHTML = `<div class="p-3 text-xs text-gray-500">No matches found. You can still add any album manually.</div>`;
+        const message = catalogSearchFailed
+          ? 'Album catalogs are unavailable right now. You can still add the album manually.'
+          : 'No album matches found. You can still add the album manually.';
+        dropdownEl.innerHTML = `<div class="p-3 text-xs text-gray-500">${message}</div>`;
         dropdownEl.classList.remove('hidden');
         return;
       }
@@ -1429,7 +1475,11 @@
             </span>
           </div>
         </button>
-      `).join('') + (isLoading ? `<div class="px-3 py-1.5 text-[11px] text-gray-400 bg-gray-50">Searching live global catalog...</div>` : '');
+      `).join('') + (isLoading
+        ? `<div class="px-3 py-1.5 text-[11px] text-gray-400 bg-gray-50">Searching album catalogs...</div>`
+        : catalogSearchFailed
+          ? `<div class="px-3 py-1.5 text-[11px] text-gray-400 bg-gray-50">Album catalogs are unavailable; results may be incomplete.</div>`
+          : '');
 
       dropdownEl.classList.remove('hidden');
       dropdownEl.querySelectorAll('.ac-item').forEach(btn => {
